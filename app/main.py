@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .config import MATCH_THRESHOLD
@@ -10,6 +11,14 @@ app = FastAPI(
     title="UniFace API",
     description="Yuborilgan rasmni saqlangan reference rasm bilan solishtiradigan face verification API.",
     version="0.1.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 face_service = FaceService()
