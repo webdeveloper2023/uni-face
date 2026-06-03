@@ -1,0 +1,22 @@
+# Git
+.git
+.gitignore
+
+# Python
+__pycache__/
+**/__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+
+# Test / benchmark
+load_test.py
+bench_core.py
+
+# Lokal reference rasm (container o'zinikini ishlatadi)
+reference/*.jpg
+
+# IDE
+.idea/
+.vscode/

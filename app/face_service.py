@@ -6,14 +6,23 @@ from threading import Lock
 import cv2
 import numpy as np
 
-from uniface import FaceAnalyzer
+from uniface import FaceAnalyzer, MiniFASNet
 
-from .config import ONNX_PROVIDERS, REFERENCE_IMAGE_PATH
+from .config import (
+    ANTISPOOF_ENABLED,
+    ANTISPOOF_MIN_CONFIDENCE,
+    REFERENCE_IMAGE_PATH,
+)
 
 
 class FaceService:
     def __init__(self) -> None:
-        self._analyzer = FaceAnalyzer(providers=ONNX_PROVIDERS)
+        # uniface >= 3.x da FaceAnalyzer endi `providers` argumentini qabul
+        # qilmaydi; default detector (SCRFD) + recognizer (ArcFace) ishlatiladi.
+        # onnxruntime (CPU) o'rnatilgani uchun baribir CPU da ishlaydi.
+        self._analyzer = FaceAnalyzer()
+        # Anti-spoofing modeli (foto/ekran bilan aldashni aniqlaydi).
+        self._spoofer = MiniFASNet() if ANTISPOOF_ENABLED else None
         self._reference_embedding: np.ndarray | None = None
         self._lock = Lock()
         self._load_reference_if_exists()
@@ -34,25 +43,41 @@ class FaceService:
             raise ValueError("Rasm formatini o'qib bo'lmadi (jpg/png yuboring).")
         return image
 
-    def _extract_embedding(self, image: np.ndarray) -> np.ndarray:
+    def _primary_face(self, image: np.ndarray):
+        """Rasmdagi eng katta yuzni qaytaradi (yuz bo'lmasa ValueError)."""
         faces = self._analyzer.analyze(image)
         if not faces:
             raise ValueError("Rasmda yuz topilmadi.")
 
-        # Eng katta yuzni tanlaymiz
         def area(face):
             x1, y1, x2, y2 = face.bbox
             return (x2 - x1) * (y2 - y1)
 
-        face = max(faces, key=area)
+        return max(faces, key=area)
+
+    @staticmethod
+    def _normalize_embedding(face) -> np.ndarray:
         if face.embedding is None:
             raise ValueError("Yuz embedding'ini olishning iloji bo'lmadi.")
-
         emb = face.embedding.astype(np.float32)
         norm = np.linalg.norm(emb)
         if norm == 0:
             raise ValueError("Yuz embedding'i bo'sh chiqdi.")
         return emb / norm
+
+    def _extract_embedding(self, image: np.ndarray) -> np.ndarray:
+        return self._normalize_embedding(self._primary_face(image))
+
+    def _check_liveness(self, image: np.ndarray, bbox) -> tuple[bool, float]:
+        """Anti-spoofing: (is_real, confidence) qaytaradi."""
+        if self._spoofer is None:
+            return True, 1.0
+        result = self._spoofer.predict(image, bbox)
+        is_real = bool(result.is_real)
+        confidence = float(result.confidence)
+        if is_real and confidence < ANTISPOOF_MIN_CONFIDENCE:
+            is_real = False
+        return is_real, confidence
 
     def set_reference(self, image_bytes: bytes) -> dict:
         image = self._read_image(image_bytes)
@@ -72,15 +97,25 @@ class FaceService:
             )
 
         image = self._read_image(image_bytes)
-        probe_embedding = self._extract_embedding(image)
+        face = self._primary_face(image)
+
+        # Anti-spoofing: foto/ekran bilan aldashni tekshiramiz
+        is_real, live_confidence = self._check_liveness(image, face.bbox)
+
+        probe_embedding = self._normalize_embedding(face)
         similarity = float(np.dot(self._reference_embedding, probe_embedding))
         # cosine similarity [-1, 1] — masofani [0, 1] ga keltiramiz
         confidence = float((similarity + 1.0) / 2.0)
+
+        # Soxta yuz aniqlansa, o'xshashlikdan qat'i nazar match=false
+        match = bool(similarity >= threshold and is_real)
         return {
-            "match": bool(similarity >= threshold),
+            "match": match,
             "similarity": similarity,
             "confidence": confidence,
             "threshold": threshold,
+            "live": is_real,
+            "live_confidence": live_confidence,
         }
 
     def detect(self, image_bytes: bytes) -> dict:

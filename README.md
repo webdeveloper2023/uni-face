@@ -75,9 +75,17 @@ Javob:
   "match": true,
   "similarity": 0.71,
   "confidence": 0.855,
-  "threshold": 0.4
+  "threshold": 0.4,
+  "live": true,
+  "live_confidence": 0.976
 }
 ```
+
+> **Anti-spoofing (MiniFASNet):** `/verify` da yuborilgan rasm foto/ekran
+> orqali aldash (presentation attack) emasligini tekshiradi. `live: false`
+> bo'lsa, o'xshashlikdan qat'i nazar `match` ham `false` bo'ladi. Frontend
+> liveness oqimi bilan birga kuchli himoya beradi. `UNIFACE_ANTISPOOF_ENABLED=0`
+> bilan o'chirish mumkin.
 
 ### `POST /detect`
 Rasmdagi barcha yuzlarning bbox'ini qaytaradi (qo'shimcha — debug uchun).
@@ -91,6 +99,8 @@ curl -X POST http://localhost:8000/detect -F "file=@group.jpg"
 | O'zgaruvchi | Default | Tavsif |
 |---|---|---|
 | `UNIFACE_MATCH_THRESHOLD` | `0.40` | Cosine similarity chegarasi |
+| `UNIFACE_ANTISPOOF_ENABLED` | `1` | Anti-spoofing (MiniFASNet) yoqilganmi (`0` = o'chiq) |
+| `UNIFACE_ANTISPOOF_MIN_CONFIDENCE` | `0.0` | Jonlilik uchun minimal model ishonchi |
 | `UNIFACE_CACHE_DIR` | `~/.uniface/models` | Modellar cache papkasi |
 
 ## Litsenziya
