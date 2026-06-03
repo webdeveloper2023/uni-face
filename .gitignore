@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.env
+.idea/
+.vscode/
+*.log
+
+# Reference rasm va modellar lokal saqlanadi
+reference/*.jpg
+reference/*.jpeg
+reference/*.png
+!reference/.gitkeep
+
+# uniface model cache
+.uniface/
