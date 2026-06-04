@@ -1,0 +1,22 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+uniface[gpu]>=0.6.0
+opencv-python-headless>=4.10.0
+numpy>=1.26.0
+# face-rec drop-in (compat_app.py) uchun
+aiohttp>=3.9.5
+gunicorn>=21.2.0
+
+# --- GPU (CUDA 12) ---
+# onnxruntime-gpu va mos CUDA/cuDNN kutubxonalari pip orqali keladi —
+# shu sabab CUDA toolkit'li base image shart emas, oddiy python:3.11-slim yetadi.
+# DIQQAT: onnxruntime 1.26 cuDNN 9.8 bilan ishlaydi. Eng yangi cuDNN 9.23
+# `CUDNN_BACKEND_API_FAILED` xatosini berib, CPU ga qaytib ketadi — shu sabab pin.
+onnxruntime-gpu==1.26.0
+nvidia-cuda-runtime-cu12
+nvidia-cuda-nvrtc-cu12
+nvidia-cublas-cu12
+nvidia-cufft-cu12
+nvidia-curand-cu12
+nvidia-cudnn-cu12==9.8.0.87

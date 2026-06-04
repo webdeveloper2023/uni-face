@@ -1,0 +1,23 @@
+# GPU bilan ishga tushirish:
+#   docker compose -f prod.gpu.yml up -d --build
+#
+# Talab: hostда NVIDIA drayver + nvidia-container-toolkit o'rnatilgan bo'lishi.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu
+    restart: unless-stopped
+    environment:
+      - UNIFACE_PROVIDERS=CUDAExecutionProvider,CPUExecutionProvider
+      - UNIFACE_MATCH_THRESHOLD=0.40
+      - UNIFACE_ANTISPOOF_ENABLED=1
+    ports:
+      - "8000:8000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

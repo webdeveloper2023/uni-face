@@ -23,5 +23,11 @@ ANTISPOOF_ENABLED = os.getenv("UNIFACE_ANTISPOOF_ENABLED", "1").lower() not in (
 # past bo'lsa, soxta deb hisoblaymiz). 0.0 = faqat modelning is_real qaroriga ishonamiz.
 ANTISPOOF_MIN_CONFIDENCE = float(os.getenv("UNIFACE_ANTISPOOF_MIN_CONFIDENCE", "0.0"))
 
-# Faqat CPU bilan ishlash uchun
-ONNX_PROVIDERS = ["CPUExecutionProvider"]
+# ONNX Runtime execution providers (vergul bilan ajratilgan).
+# Default — CPU. GPU server uchun:
+#   UNIFACE_PROVIDERS=CUDAExecutionProvider,CPUExecutionProvider
+ONNX_PROVIDERS = [
+    p.strip()
+    for p in os.getenv("UNIFACE_PROVIDERS", "CPUExecutionProvider").split(",")
+    if p.strip()
+]

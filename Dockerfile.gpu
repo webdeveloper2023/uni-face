@@ -1,0 +1,35 @@
+# GPU (CUDA) variant. CUDA/cuDNN kutubxonalari pip orqali keladi, shu sabab
+# oddiy python base yetarli. Hostда NVIDIA drayver + nvidia-container-toolkit
+# bo'lishi va konteyner `--gpus all` bilan ishga tushishi kerak.
+FROM python:3.11-slim
+
+# opencv runtime kutubxonalari
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+# GPU ni yoqamiz (CUDA topilmasa CPU ga fallback)
+ENV UNIFACE_PROVIDERS=CUDAExecutionProvider,CPUExecutionProvider
+
+WORKDIR /app
+
+COPY requirements.gpu.txt .
+RUN pip install --no-cache-dir -r requirements.gpu.txt
+
+COPY . .
+
+# Modellarni image ichiga oldindan yuklab olamiz. Build paytida GPU yo'q,
+# shu sabab yuklab olishni CPU rejimida bajaramiz (faqat .onnx fayllar yuklanadi).
+RUN UNIFACE_PROVIDERS=CPUExecutionProvider \
+    python -c "from app.face_service import FaceService; FaceService()"
+
+EXPOSE 8000
+
+# /verify API (uni-face frontend liveness oqimi shu bilan ishlaydi).
+# GPU bitta inference'ni tez bajaradi; -w 2 bilan biroz parallellik beramiz.
+# Compat /compare-faces kerak bo'lsa: "app.main:app" -> "compat_app:app",
+# portni 8000 -> 8555 qiling.
+CMD ["gunicorn", "-w", "2", "-k", "uvicorn.workers.UvicornWorker", "-b", "0.0.0.0:8000", "app.main:app"]

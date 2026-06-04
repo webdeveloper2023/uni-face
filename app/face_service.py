@@ -6,23 +6,38 @@ from threading import Lock
 import cv2
 import numpy as np
 
-from uniface import FaceAnalyzer, MiniFASNet
+from uniface import ArcFace, FaceAnalyzer, MiniFASNet, SCRFD
 
 from .config import (
     ANTISPOOF_ENABLED,
     ANTISPOOF_MIN_CONFIDENCE,
+    ONNX_PROVIDERS,
     REFERENCE_IMAGE_PATH,
 )
+
+# CUDA/TensorRT tanlangan bo'lsa, nvidia paketlaridagi CUDA/cuDNN DLL larini
+# yuklab olamiz (onnxruntime ularni topa olishi uchun).
+if any("CUDA" in p or "Tensorrt" in p for p in ONNX_PROVIDERS):
+    try:
+        import onnxruntime as _ort
+
+        _ort.preload_dlls()
+    except Exception:
+        pass
 
 
 class FaceService:
     def __init__(self) -> None:
-        # uniface >= 3.x da FaceAnalyzer endi `providers` argumentini qabul
-        # qilmaydi; default detector (SCRFD) + recognizer (ArcFace) ishlatiladi.
-        # onnxruntime (CPU) o'rnatilgani uchun baribir CPU da ishlaydi.
-        self._analyzer = FaceAnalyzer()
+        # Detector (SCRFD) + recognizer (ArcFace) ni tanlangan providers bilan
+        # quramiz — shu orqali CPU yoki GPU (CUDA) ishlatiladi.
+        self._analyzer = FaceAnalyzer(
+            detector=SCRFD(providers=ONNX_PROVIDERS),
+            recognizer=ArcFace(providers=ONNX_PROVIDERS),
+        )
         # Anti-spoofing modeli (foto/ekran bilan aldashni aniqlaydi).
-        self._spoofer = MiniFASNet() if ANTISPOOF_ENABLED else None
+        self._spoofer = (
+            MiniFASNet(providers=ONNX_PROVIDERS) if ANTISPOOF_ENABLED else None
+        )
         self._reference_embedding: np.ndarray | None = None
         self._lock = Lock()
         self._load_reference_if_exists()
